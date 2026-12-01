@@ -1,7 +1,7 @@
 #!/bin/sh
 
 usage() {
-  echo "usage: $0 [--trace] [--optimise] [--implicits=KINDS] [--complete] FRONTEND BACKEND < proof.p (e.g. $0 vampire lambdapi)" >&2
+  echo "usage: $0 [--trace] [--optimise] [--implicits=KINDS] [--complete] FRONTEND BACKEND < proof.p (e.g. $0 vampire lambdapi; backends: lambdapi, smtlib, agda, agda_file, ir, checker)" >&2
   exit 2
 }
 
@@ -9,7 +9,7 @@ usage() {
 # --optimise inlines and simplifies the proof before it is emitted;
 # --implicits=eq,letp gives Agda further type arguments that it would otherwise solve (see src/agda.pl);
 # --complete makes the Agda back ends fail, naming what the holes would stand for, instead of
-# printing a proof with holes.
+# printing a proof with holes, and the ir back end fail on a step not reconstructed.
 options=
 while [ $# -gt 2 ]; do
   case $1 in
