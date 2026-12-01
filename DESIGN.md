@@ -6,11 +6,11 @@ Reconstruction is backtracking _search_ over the possible instances of an infere
 
 Overall: TSTP → front end (e.g. `vampire`) → ATP-agnostic proof → reconstruction → IR → back end (e.g. `lambdapi`)
 
-Usage: `./ising [--trace] [--optimise] [--implicits=Kinds] [--complete] Frontend Backend < proof.p`, where `Frontend` is `vampire` and `Backend` is `lambdapi`, `smtlib`, `agda`, `agda_file` or `checker`.
+Usage: `./ising [--trace] [--optimise] [--implicits=Kinds] [--complete] Frontend Backend < proof.p`, where `Frontend` is `vampire` and `Backend` is `lambdapi`, `smtlib`, `agda`, `agda_file`, `ir` or `checker`.
 The script runs `main(Frontend, Backend, Options)` in `src/main.pl` with SWI.
 `--trace` prints each step and its tactic to stderr as its search starts, so a slow step is the last one printed; `--optimise` optimises the IR before it is emitted.
 `--implicits=eq,letp` (either) makes the Agda back ends give further type arguments: `eq`, the sort of `_≡_` in types; `letp`, the result `R` of `letp` (`agda`).
-`--complete` makes the Agda back ends print no proof that would have holes: they fail, naming what each hole would stand for (the rule of a step not reconstructed, `formula_step`, the definition of a predicate, or `inhabited`), for a caller that cannot fill them.
+`--complete` makes the Agda back ends print no proof that would have holes: they fail, naming what each hole would stand for (the rule of a step not reconstructed, `formula_step`, the definition of a predicate, or `inhabited`), for a caller that cannot fill them; `ir` likewise fails on a step not reconstructed.
 
 ## Design Decisions
 - Concise, reasonably-portable Prolog.
@@ -171,6 +171,18 @@ In the manner of "Ground Truth" (Voronkov et al.): each step's ground premise in
 - Not checked: `todo` steps (echoing a warning), steps between formulas (no ground instances), Skolem definitions and other definitions. Monomorphic definitions are `define-fun`s in the header, but splits with binders, asserted where used.
 - A general split's component is asserted as `C => T`, sound by Skolemisation as for AVATAR.
 
+### IR export (`export_ir.pl`)
+The IR itself, for a reader of its own downstream (Lean, Micromath): no encoding decisions, a faithful image of the signature and `ir_step/3`. Version 1; a change that breaks a reader bumps the version in the header.
+- One s-expression per line: `(isinglass-ir 1)`, a `(symbol …)` per symbol, a `(step …)` per step in dependency order, and `(end @Name)` naming the last step, the refutation or the conjecture, so that a truncated file is noticed.
+- Tokens are `(`, `)` and words. A word is bare, a run of `[A-Za-z0-9_$.:/+-]`, or `"quoted"` with `\"` and `\\`; the two spell the same string, and a name is quoted only if it must be. Keywords `~ | & => <=> ! ? =` are bare, so a symbol spelt like one is quoted. Sigils, outside the bare characters, mark what no name is: `#N` is `'$VAR'(N)` (a hypothesis or an eigenvariable, as its binder says), `^H` is `'$BOUND'(H)`, and `@Name` cites a step (`@f17`, `@$def:sK1`, `@"name with spaces"`).
+- `(symbol Name (Params…) (ArgSorts…) Sort [Kind])`: type parameters are `#0`, `#1`, … in each declaration; `Kind` is that of `introduced/2` (`skolem`, `definition`, …), if any. Built-ins are not declared: `$i`, `$o`, `$tType`, equality, and the term `($inhabited S)`.
+- Sorts are words, `#N` or `(C S…)`; terms are `#N`, words, numbers or `(f T…)`, type arguments first.
+- Formulas are `$true`, `$false`, an atom `p` or `(p T…)`, `(= S T U)` for `T = U` of sort `S`, `(~ F)`, `(& F G)`, `(| F G)`, `(=> F G)`, `(<=> F G)`, `(! ^H S F)` and `(? ^H S F)`: binary and of one binder, as in the IR, and bound variables canonical, so formulas compare syntactically.
+- `(step Name Conclusion Justification)`: `Name` is the prover's, or `$def:P` for the definition of `P`. `Conclusion` is `(clause ((#N S)…) (L…))`, whose binders scope over its literals, or `(formula F)`.
+- Justifications: `(input Role Source)`, `(negated_conjecture @Conjecture)` (naming the conjecture step, which comes last), `(conjecture Source @Negated @Refutation)`, `(definition P ((#N S)…) Body)`, `(skolem_def Sk ((#N S)…) F)`, `(proof M)`, and `(todo Rule @Parent…)` for a step not reconstructed (an error with `--complete`).
+- Proofs `M` are `#N`, `@Name`, a built-in (`$trivial $refl $sym $dne $and $or $imp $iff $nand $nor $nimp $niff $ex $nall $nex $nex_t $rewrite`, typed by `ir:head_type/2`), `(lam #N S M)` binding an eigenvariable, `(assume #N F M)` binding a hypothesis of `F`, `(assume #N M)` one whose formula is `'$inferred'` from the rule it is given to, and applications `(M A…)` with the spine flattened, each argument a term or a proof as the head's type says. A rewrite's motive is `($abs #N S F)`, binding `#N` in `F`. A lemma is a redex, `((assume #N F M) N)`. A clause's proof binds its variables afresh.
+- The output of `--optimise` is ordinary IR, so the same format.
+
 ## Files (`src/`)
 | File | Role |
 |---|---|
@@ -191,6 +203,7 @@ In the manner of "Ground Truth" (Voronkov et al.): each step's ground premise in
 | `ir.pl` | The IR, and the types of steps and built-ins |
 | `checker.pl` | Type-checker back end (not `check`, which clashes with SWI's `library(check)`) |
 | `lambdapi.pl`, `smtlib.pl`, `agda.pl` | Back ends |
+| `export_ir.pl` | The IR as s-expressions |
 | `printing.pl` | Shared printing DCGs |
 | `utils.pl` | Portable helpers |
 
