@@ -78,6 +78,7 @@ A general tableau search for preprocessing steps blows up, so each rule names it
   - otherwise the conjunctive side becomes a _pool_ of parts by key, in which each branch of the other is looked up, or split further. Self-closing parts are found once per pool.
   - in nnf both formulas are also compared the other way round.
 - Weakening: `pure` replaces the parent's pure predicates; `definition` weakens one `<=>` to `=>`.
+- `transform(shift)` puts the parent and the negated conclusion each into negation normal form and then miniscopes it (`miniscope.pl`), moving quantifiers inwards as far as they go, with a lemma for each move; the results are then paired as in `nnf`. The lemmas use `'$dne'`.
 - `transform(fold)` unfolds both sides throughout, then compares as `base`.
 - Skolemisation (`transform(skolem)`) opens a δ formula by the choice axiom of a Skolem term read off the conclusion, so no prover convention is assumed. Keys forget Skolem terms, so counterparts are ambiguous: branches are closed smallest first, so a wrong counterpart fails early (ITP009+2). Vampire's `skolemize` hints settle the choice where given (`skolem_hint/2`, checked only by count), without which LCL652+1.015 is exponential. A type may be chosen too.
 - `clausify` refutes the parent by the clause's literals: one part of each conjunction, every branch of each disjunction. Its only search is the choice of conjunct. A clause conclusion not over the parent's outermost universals (the AVATAR shape) is refuted the same way.
@@ -140,13 +141,14 @@ Proofs are printed by `eprover --proof-object=3`, at which each clausal inferenc
 | variable_rename | `transform(base)` |
 | fof_simplification | `transform(simplify)` |
 | fof_nnf | `transform(nnf)` |
+| shift_quantors | `transform(shift)` |
 | skolemize | `transform(skolem)` |
 | introduced(definition) | `transform(base)` or `transform(nnf)`, from `'$def:P'` |
 | split_equiv | `transform(definition)`, or `clausify` into a clause |
 | apply_def | `components` in a clause, `transform(fold)` in a formula |
 
 - Nested transformations are one step, by the strongest of them. Preprocessing of a clause, or of the negation of an atomic conjecture, is as for Vampire.
-- `distribute` and `shift_quantors` are skipped: `split_conjunct` clausifies the formula before them. Where a skipped step is cited otherwise, it is `todo`: E moves quantifiers inwards before Skolemisation, which keys do not compare.
+- After Skolemisation, `distribute` and `shift_quantors` are skipped: `split_conjunct` clausifies the formula before them. Where a `distribute` is cited otherwise, it is `todo`. Before Skolemisation, E moves quantifiers inwards by `shift_quantors`, which is checked.
 - The half of a definition that `split_equiv` takes before `apply_def` is not printed, so it is recorded as a step.
 - A component `C` of a clause is named by `~P <=> C`, so `P` is defined as for general splitting.
 - E leaves `$false` and `~$true` in clauses, which `logic:formula_clause/2` drops.
@@ -213,6 +215,7 @@ In the manner of "Ground Truth" (Voronkov et al.): each step's ground premise in
 | `matching.pl` | Refuting a literal by a hypothesis, shared by the tactics |
 | `normal.pl` | Keys of formulas for preprocessing |
 | `transform.pl` | Tactics for steps between formulas |
+| `miniscope.pl` | Moving quantifiers inwards, with proofs |
 | `rup.pl` | Reverse unit propagation |
 | `close.pl` | Closing terms after search |
 | `optimise.pl` | Optional inlining and simplification of the IR |

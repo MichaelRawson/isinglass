@@ -21,7 +21,7 @@ equivalent. Mode is the transformation that the step performs, and decides what 
 The key of F & G is and(Ks), and of F | G or(Ks), where Ks are the keys of the operands, flattened,
 sorted and without duplicates.
 */
-:- module(normal, [normal/3]).
+:- module(normal, [normal/3, nnf/2]).
 :- use_module(library(lists)).
 :- use_module(library(assoc)).
 :- use_module(ops).
@@ -33,6 +33,12 @@ normal(Mode, F, K) :-
   shape(Mode, F, F1),
   canonical(F1, F2),
   key(F2, K).
+
+% the negation normal form of a canonical formula, canonical
+nnf(F, G) :-
+  opened(F, F1),
+  shape(nnf, F1, F2),
+  canonical(F2, G).
 
 pushes(ennf).
 pushes(nnf).

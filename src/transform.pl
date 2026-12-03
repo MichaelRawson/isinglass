@@ -23,6 +23,7 @@ of each disjunction; the only search is the choice of part.
 :- use_module(db).
 :- use_module(matching).
 :- use_module(normal).
+:- use_module(miniscope).
 :- use_module(signature).
 :- use_module(utils).
 
@@ -33,6 +34,16 @@ transform(fold, Fresh, Hs0, [Parent|_], M) :- !,
   parent_formula(Parent, F0),
   expanded(F0, F),
   transformed_from(base, Fresh, Hs, X-F, M1).
+% quantifiers moved inwards: the parent and the negated conclusion are put into negation normal form,
+% then miniscoped, and are then counterparts
+transform(shift, Fresh, [Y-G], [Parent], '$lam'(X, '$proof'(F), M) @ Parent) :- !,
+  parent_formula(Parent, F),
+  shifted(Fresh, X-F, H, M, M1),
+  shifted(Fresh, Y-G, K, M1, M2),
+  H = _-F1, K = _-G1,
+  normal(nnf, ~F1, Key),
+  normal(nnf, G1, Key),
+  pair(ctx(nnf, Fresh, _), H, K, M2).
 transform(Mode, Fresh, Hs, [Parent], '$lam'(X, '$proof'(F), M) @ Parent) :-
   parent_formula(Parent, F),
   transformed_from(Mode, Fresh, Hs, X-F, M).
@@ -49,6 +60,13 @@ transformed_from(Mode0, Fresh, Hs, X-F, M1) :-
       choices(Defs)
   ;   refuted(X-F, Hs, M1)
   ).
+
+% M is M1 : ⊥ with X : F replaced by its miniscoped form
+shifted(Fresh, X-F, H, M, M2) :-
+  nnf(F, G),
+  lemma(G, N, R, Y, M1, M),
+  pair(ctx(nnf, Fresh, _), X-F, N-(~G), R),
+  miniscope(Fresh, Y-G, H, M1, M2).
 
 % M binds the hypotheses Hs, which are Hs0 with their types unfolded, and then is M1
 expanded_hypotheses([], [], M, M).
@@ -230,10 +248,6 @@ universals(X-(~'?'(B, F)), Vs, H, Rule @ X @ '$lam'(Y, '$inferred', M0), M) :- !
   not_exists_rule(B, Rule),
   universals(Y-'!'(B, ~F), Vs, H, M0, M).
 universals(H, [], H, M, M).
-
-% the γ rule for ~? over the binder B: one over types has its own
-not_exists_rule(_:S, '$nex_t') :- S == '$tType', !.
-not_exists_rule(_, '$nex').
 
 % the body F of a quantifier with its bound variables replaced by fresh variables Us
 opened_body([], F, [], F).

@@ -28,7 +28,7 @@ Proofs, in minimal logic with an abstract ⊥ ('$false'):
 @ E @ M, for E : S = T and M : A[X:=S], proves A[X:=T]. The motive is of the arrow sort '$>'(S, '$o'),
 and '$at'(P, T) its application (applied_motives/2); both occur only in head_type/2.
 */
-:- module(ir, [clause_type/2, step_type/2, reference/2, cited_steps/1, head_type/2, inferred_premise/1, curried/3, rewrite_parts/4, applied_motives/2, arrow_sort/1, spine/3, proof_argument/1, term_size/2, named_step/1, rule_branches/3, formula_step/1, todo_rule/2, choice_axiom/4, proof_annotation/1,
+:- module(ir, [clause_type/2, step_type/2, reference/2, cited_steps/1, head_type/2, inferred_premise/1, curried/3, rewrite_parts/4, applied_motives/2, arrow_sort/1, spine/3, proof_argument/1, term_size/2, named_step/1, rule_branches/3, not_exists_rule/2, formula_step/1, todo_rule/2, choice_axiom/4, proof_annotation/1,
   defined_atom/2, defined_term/2, expanded/2, terms_unfolded/2, typed_clause/2]).
 :- use_module(library(lists)).
 :- use_module(library(assoc)).
@@ -123,6 +123,10 @@ refutations((K => T), [Hs|Branches]) :- hypotheses(K, Hs), refutations(T, Branch
 
 hypotheses('$false', []).
 hypotheses((H => K), [H|Hs]) :- hypotheses(K, Hs).
+
+% the γ rule for ~? over the binder B: one over types has its own
+not_exists_rule(_:S, '$nex_t') :- S == '$tType', !.
+not_exists_rule(_, '$nex').
 
 % the choice axiom of Symbol, defined for binders Bs as ε Y. T, where F is ?[Y:S] : T
 choice_axiom(Symbol, Bs, F, A) :-

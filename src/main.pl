@@ -29,6 +29,7 @@ against the working directory, but finds a module that is already loaded.
 :- use_module(optimise).
 :- use_module(matching).
 :- use_module(normal).
+:- use_module(miniscope).
 :- use_module(transform).
 :- use_module(reconstruct).
 :- use_module(lambdapi).
