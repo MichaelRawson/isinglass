@@ -293,7 +293,18 @@ closed(Ctx, Branch, Pool, M) :-
   lookup_pool(Mode, F, Pool, Pool1),
   counterpart(Mode, F, Pool1, Y-G), !,
   pair(Ctx, X-F, Y-G, M).
-closed(Ctx, Branch, Pool, M) :- taken_apart(Ctx, Branch, Pool, M).
+closed(Ctx, Branch, Pool, M) :- taken_apart(Ctx, Branch, Pool, M), !.
+% ...or, if no formula of the branch is left to take apart, a disjunction of the pool is split, as its
+% counterpart may have been flattened: ~(r & p) against r, p and ~q, of ~(~r | (~p | q)) (E's nnf)
+closed(Ctx, Branch, Pool, M) :-
+  Ctx = ctx(Mode, _, _),
+  Mode \= skolem(_),
+  \+ ( member(H, Branch), divisible(H) ),
+  select(_-Y-G, Pool, Pool1),
+  split(Y-G, Branches0, M),
+  keyed(Ctx, Branch, Keyed),
+  append(Keyed, Pool1, Pool2),
+  close_branches(Ctx, Branches0, [], Pool2), !.
 
 % a formula of the branch is expanded, opened or split, its parts replacing it
 taken_apart(Ctx, Branch, Pool, M) :-
@@ -321,6 +332,8 @@ lookup_pool(Mode, F, Pool, Pool1) :-
 lookup_pool(_, _, Pool, Pool).
 
 delta_entry(keys(_, _, delta)-_-_).
+
+divisible(X-F) :- ( expansion(F, X, _, _, _) ; split(X-F, _, _) ), !.
 
 close_branches(_, [], _, _).
 close_branches(Ctx, [Es-M|Branches], Rest, Pool) :-

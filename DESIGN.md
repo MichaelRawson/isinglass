@@ -1,12 +1,12 @@
 # Design
 
-Isinglass reads Vampire (and in future other ATPs') TSTP proofs (CNF, FOF, or TFF), reconstructs each inference as an intermediate representation, and emits the result through one of several back ends.
+Isinglass reads Vampire and E (and in future other ATPs') TSTP proofs (CNF, FOF, or TFF), reconstructs each inference as an intermediate representation, and emits the result through one of several back ends.
 Front ends, reconstruction and back ends are kept separate, so that each prover and each output format can be treated separately.
 Reconstruction is backtracking _search_ over the possible instances of an inference like, say, "binary resolution".
 
 Overall: TSTP → front end (e.g. `vampire`) → ATP-agnostic proof → reconstruction → IR → back end (e.g. `lambdapi`)
 
-Usage: `./ising [--trace] [--optimise] [--implicits=Kinds] [--complete] Frontend Backend < proof.p`, where `Frontend` is `vampire` and `Backend` is `lambdapi`, `smtlib`, `agda`, `agda_file` or `checker`.
+Usage: `./ising [--trace] [--optimise] [--implicits=Kinds] [--complete] Frontend Backend < proof.p`, where `Frontend` is `vampire` or `eprover` and `Backend` is `lambdapi`, `smtlib`, `agda`, `agda_file` or `checker`.
 The script runs `main(Frontend, Backend, Options)` in `src/main.pl` with SWI.
 `--trace` prints each step and its tactic to stderr as its search starts, so a slow step is the last one printed; `--optimise` optimises the IR before it is emitted.
 `--implicits=eq,letp` (either) makes the Agda back ends give further type arguments: `eq`, the sort of `_≡_` in types; `letp`, the result `R` of `letp` (`agda`).
@@ -126,6 +126,32 @@ A front end loads a prover's proof and maps its rules to the ATP-generic tactics
 - For `deny`, preprocessing of the negated conjecture of an atom is skipped, so these steps stay constructive.
 - A Skolemised `(! [X] : C) | L` stays a formula, as its parent's δ formula is under the disjunction too.
 
+### E (`eprover.pl`)
+Proofs are printed by `eprover --proof-object=3`, at which each clausal inference is a statement of its own. Some steps between formulas are still nested, `distribute(fof_nnf(...))`, without the formulas between them.
+
+| E rules | Tactic |
+|---|---|
+| spm, pm, rw, sr | `first([resolve, paramodulate])`, as predicates are equations `p = $true` in E |
+| csr | `resolve` |
+| ef | `first([variant, equality_factor])` |
+| er, cn, condense, a step copied by name | `variant` |
+| cdclpropres | `rup` |
+| split_conjunct | `variant` of a clause, else `clausify` |
+| variable_rename | `transform(base)` |
+| fof_simplification | `transform(simplify)` |
+| fof_nnf | `transform(nnf)` |
+| skolemize | `transform(skolem)` |
+| introduced(definition) | `transform(base)` or `transform(nnf)`, from `'$def:P'` |
+| split_equiv | `transform(definition)`, or `clausify` into a clause |
+| apply_def | `components` in a clause, `transform(fold)` in a formula |
+
+- Nested transformations are one step, by the strongest of them. Preprocessing of a clause, or of the negation of an atomic conjecture, is as for Vampire.
+- `distribute` and `shift_quantors` are skipped: `split_conjunct` clausifies the formula before them. Where a skipped step is cited otherwise, it is `todo`: E moves quantifiers inwards before Skolemisation, which keys do not compare.
+- The half of a definition that `split_equiv` takes before `apply_def` is not printed, so it is recorded as a step.
+- A component `C` of a clause is named by `~P <=> C`, so `P` is defined as for general splitting.
+- E leaves `$false` and `~$true` in clauses, which `logic:formula_clause/2` drops.
+- E prints no spaces between operators, so `load.pl` reads pairs such as `&~` as one operator, and separates them.
+
 ## Optimisation (`optimise.pl`)
 An optional pass makes proofs smaller, as statements dominate the output (SYN837-1's 28-binder clauses, with tiny proofs). The result is ordinary IR.
 - A clausal step cited only by full applications in clausal steps is inlined if `Uses × (Size − Skeleton) < Size + size of its clause`, where `Skeleton` is the size of a citation, saved if no argument is copied. A step forwarding to another costs nothing.
@@ -180,7 +206,9 @@ In the manner of "Ground Truth" (Voronkov et al.): each step's ground premise in
 | `db.pl` | The shared database, and `record/1` to add to it |
 | `logic.pl` | Formulas and clauses |
 | `signature.pl` | Symbol instances and sorts, typing equations, default sorts |
+| `frontend.pl` | What the front ends share |
 | `vampire.pl` | Vampire front end |
+| `eprover.pl` | E front end |
 | `reconstruct.pl` | Proof search and the clausal tactics |
 | `matching.pl` | Refuting a literal by a hypothesis, shared by the tactics |
 | `normal.pl` | Keys of formulas for preprocessing |
@@ -199,10 +227,13 @@ In the manner of "Ground Truth" (Voronkov et al.): each step's ground premise in
 - Our lambdapi printer builds its output in memory, and overflows the stack on SWV545-1.010's 885k-node terms.
 - SYN986+1.004 blows the stack in `read/1` with its deep `succ` terms, but checks with `ulimit -s unlimited`.
 - Some slowness during reconstruction, e.g. `PUZ135_1`'s self-superposition.
+- E's `cdclpropres` is a SAT call: `rup` only does unit propagation, over ground clauses, so many fail. `ar` (reasoning modulo AC) is unknown.
+- E's definitions over several variables are printed with binders in another order than their atom's arguments, and then `split_equiv` may fail (PUZ061+1).
 - cvc5 exits 0 on `unknown`, so `scripts/checksmt` would not notice a timeout.
 - Trealla corrupts some stored terms when `--optimise` inlines function definitions (`$drop_barrier` appears in them, e.g. SET103-6, GRP006-1); a Trealla bug, as yet without a small reproduction.
 
 ## Testing
 Produce a corpus of TSTP proofs in `solutions/` if not already there.
 The scripts in `scripts/` each take one file and are run from the top level, e.g. `scripts/genlp solutions/PUZ001+1`: `gen*` produce proofs via `ising` (or `check` just checks the corpus), and `check*` check the results.
+`FRONTEND=eprover` uses another front end than Vampire's.
 All produce noisy output on failure and play well with GNU parallel.

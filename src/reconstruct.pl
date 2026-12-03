@@ -270,24 +270,24 @@ unfolded_atom(Ps, A, B) :- functor(A, P, _), memberchk(P, Ps), defined_atom(A, B
 % X : ~~~C is Y : ~C, by two redexes
 triple_negation(X, C, Y, '$lam'(Z, '$proof'(~(~(~C))), '$lam'(Y, '$proof'(~C), M) @ '$lam'(W, '$proof'(C), Z @ '$lam'(N, '$proof'(~C), N @ W))) @ X, M).
 
-% general splitting: a hypothesis ~~P(ts), where P is the symbol of the cited definition, defined as the
+% general splitting: a hypothesis ~~P(ts), where P is the symbol of a cited definition, defined as the
 % negation of the type of a component clause, is refuted by proving the component, with hypotheses for
 % its literals; then the conclusion is a variant of the parent clause
-components(Fresh, Hs0, [Parent, Definition], M) :-
-  step(Definition, _, tactic(_, [Name])),
-  step(Name, _, define(P)),
-  component_hypotheses(Hs0, P, Fresh, Hs, M, M1),
+components(Fresh, Hs0, [Parent|Definitions], M) :-
+  findall(P, ( member(Definition, Definitions), cited_definition(Definition, P) ), Ps),
+  component_hypotheses(Hs0, Ps, Fresh, Hs, M, M1),
   variant(_, Hs, [Parent], M1).
 
 component_hypotheses([], _, _, [], M, M).
-component_hypotheses([X-(~(~A))|Hs0], P, Fresh0, Hs, M, M1) :-
+component_hypotheses([X-(~(~A))|Hs0], Ps, Fresh0, Hs, M, M1) :-
   functor(A, P, _),
+  memberchk(P, Ps),
   defined_atom(A, ~T),
   typed_clause(T, Clause), !,
   triple_negation(X, T, Y, M, Y @ Intro),
   clause_intro(Clause, Fresh0, Fresh, Hs1, Hs, M0, Intro),
-  component_hypotheses(Hs0, P, Fresh, Hs1, M0, M1).
-component_hypotheses([H|Hs0], P, Fresh, [H|Hs], M, M1) :- component_hypotheses(Hs0, P, Fresh, Hs, M, M1).
+  component_hypotheses(Hs0, Ps, Fresh, Hs1, M0, M1).
+component_hypotheses([H|Hs0], Ps, Fresh, [H|Hs], M, M1) :- component_hypotheses(Hs0, Ps, Fresh, Hs, M, M1).
 
 
 % the conclusion is a ground tautology of equality: the hypotheses ~~A for its negative literals give
@@ -396,6 +396,12 @@ rewrite_literal(Fresh, Hs, K, Y, E, Eq, Body) :-
   refutes(~K1, X, Target, M),
   curried('$rewrite', ['$abs'('$VAR'(Fresh):Sort, Motive), Equation, Y], Rw),
   applied(M, Rw, Body).
+% ...or K becomes a trivial inequality, as when A = B is resolved with f(A) != f(B)
+rewrite_literal(Fresh, _, ~K, Y, E, Eq, Y @ Rw) :-
+  K = '$='(A, S, _),
+  orientation(Eq, E, Sort, L, R, Equation),
+  rewritten('$='(A, S, S), K, rw(Sort, L, R), '$VAR'(Fresh), Motive),
+  curried('$rewrite', ['$abs'('$VAR'(Fresh):Sort, Motive), Equation, '$refl'], Rw).
 
 orientation('$='(S, A, B), E, S, A, B, E).
 orientation('$='(S, A, B), E, S, B, A, '$sym' @ E).

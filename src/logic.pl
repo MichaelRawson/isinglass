@@ -48,6 +48,7 @@ formula_clause((G | H), C) :- quantifier_prefix('!', G, Bs, F), Bs = [_|_], !, C
 formula_clause(F, clause([], Ls)) :- literals(F, Ls).
 
 literals('$false', []) :- !.
+literals(~'$true', []) :- !.
 literals((F | G), Ls) :- !, literals(F, Fs), literals(G, Gs), append(Fs, Gs, Ls).
 literals(~A, [~A]) :- !, atomic_formula(A).
 literals(A, [A]) :- atomic_formula(A).

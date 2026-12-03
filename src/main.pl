@@ -21,7 +21,9 @@ against the working directory, but finds a module that is already loaded.
 :- use_module(signature).
 :- use_module(ir).
 :- use_module(load).
+:- use_module(frontend).
 :- use_module(vampire).
+:- use_module(eprover).
 :- use_module(rup).
 :- use_module(close).
 :- use_module(optimise).
@@ -58,7 +60,7 @@ error_message(no_refutation, ['the input has no refutation ($false): is it a pro
   tstp_hint(Hint).
 error_message(Error, [Error]).
 
-tstp_hint(' (Vampire prints its proofs in TSTP given -p tptp)').
+tstp_hint(' (Vampire prints its proofs in TSTP given -p tptp, and E given --proof-object=3)').
 
 % both names are looked up before anything is read, so a typo is reported at once
 run(Frontend, Backend) :-
@@ -75,6 +77,7 @@ recorded_options([]).
 recorded_options([Option|Options]) :- record(option(Option)), recorded_options(Options).
 
 frontend(vampire, load_vampire) :- !.
+frontend(eprover, load_eprover) :- !.
 frontend(Frontend, _) :- warn(['error: unknown frontend ', Frontend]), halt(1).
 
 backend(lambdapi, emit_lambdapi) :- !.

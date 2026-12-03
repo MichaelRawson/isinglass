@@ -18,6 +18,7 @@ Isinglass is currently intended for first-order ATP proofs, i.e. up to TFF1 in t
 
 ## Frontend (ATP systems)
 - [Vampire](https://github.com/vprover/vampire/) (`vampire`), including most but not all (see Bugs) of its many options. Due to necessary bugfixes, this relies on a very recent Vampire (5.1.2).
+- [E](https://eprover.org/) (`eprover`), given `--proof-object=3`. Tested with 3.5.13.
 
 ## Backends
 - A built-in proof checker, (`checker`).
@@ -45,7 +46,7 @@ produces a complete lambdapi script from the supplied Vampire proof of `PUZ001+1
 Isinglass is at an early stage of development.
 Items that are still missing that I would like at some point:
 - arithmetic and theories (including datatypes)
-- other ATP systems
+- other ATP systems than Vampire and E
 - the internal formula language rewrites unusual TSTP operators to a more standard form, e.g. `~(p | q)` for `p ~| q` at load time, which it technically shouldn't
 - improved error handling
 - higher-order logic (?!)

@@ -1,3 +1,3 @@
 #!/bin/sh
 
-timeout 10 ./ising vampire smtlib < "$1" > smtlib/`basename $1`.smt2 || basename $1
+timeout 10 ./ising ${FRONTEND:-vampire} smtlib < "$1" > smtlib/`basename $1`.smt2 || basename $1

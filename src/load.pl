@@ -54,6 +54,34 @@ tptp_op(1104, xfx, =>).
 tptp_op(1104, xfx, <=).
 tptp_op(1105, xfx, <=>).
 tptp_op(1105, xfx, <~>).
+% symbols that E prints without a space between them are read as one: see glued/3. & and => bind
+% tighter than <=>, but a glued symbol is not associative, so that a chain such as a &~ b & c, whose
+% grouping would be lost, is a syntax error (E brackets each operand)
+tptp_op(80, fx, '~$').
+tptp_op(450, fy, '~?').
+tptp_op(450, xfy, ':~').
+tptp_op(450, xfy, ':?').
+tptp_op(450, xfy, ':~?').
+tptp_op(1103, xfx, '&~').
+tptp_op(1103, xfx, '&?').
+tptp_op(1103, xfx, '&~?').
+tptp_op(1104, xfx, '=>~').
+tptp_op(1104, xfx, '=>?').
+tptp_op(1104, xfx, '=>~?').
+tptp_op(1104, xfx, '<=~').
+tptp_op(1104, xfx, '<=?').
+tptp_op(1104, xfx, '<=~?').
+tptp_op(1105, xfx, '<=>~').
+tptp_op(1105, xfx, '<=>?').
+tptp_op(1105, xfx, '<=>~?').
+tptp_op(1105, xfx, '<~>~').
+tptp_op(1105, xfx, '<~>?').
+tptp_op(1105, xfx, '<~>~?').
+tptp_op(1103, xfx, '&$').
+tptp_op(1104, xfx, '=>$').
+tptp_op(1104, xfx, '<=$').
+tptp_op(1105, xfx, '<=>$').
+tptp_op(1105, xfx, '<~>$').
 
 % Prolog's own prefix operators named by words (such as table and dynamic) are removed, as they may
 % be TPTP symbols
@@ -114,6 +142,8 @@ source([Source|_], Source).
 renamed_source(inference(Rule, Info, Parents0), inference(Rule, Info, Parents)) :- !,
   maplist(renamed_parent, Parents0, Parents).
 renamed_source(file(File, Input0), file(File, Input)) :- !, named(input, Input0, Input).
+% a step that only copies another has its name as the source (E)
+renamed_source(Name0, Name) :- Name0 \== none, ( atom(Name0) ; integer(Name0) ), !, step_name(Name0, Name).
 renamed_source(Source, Source).
 
 renamed_parent(P0, P) :- ( atom(P0) ; integer(P0) ), !, step_name(P0, P).
@@ -121,6 +151,9 @@ renamed_parent(P0:Info, P:Info) :- !, renamed_parent(P0, P).
 renamed_parent(P0, P) :- renamed_source(P0, P).
 
 normalise(V, F) :- var(V), !, F = V.
+normalise('~$'(T), F) :- !, normalise(~'$'(T), F).
+normalise('~?'(Xs) : G, F) :- !, normalise(~('?'(Xs) : G), F).
+normalise(G0, F) :- unglued(G0, G), !, normalise(G, F).
 normalise('!'(S0, '='(T0)), F) :- !, F = ~(S = T), term(S0, S), term(T0, T).
 normalise(S0 = T0, F) :- !, F = (S = T), term(S0, S), term(T0, T).
 normalise(~G, F) :- !, F = ~H, normalise(G, H).
@@ -135,6 +168,44 @@ normalise('<~>'(G, H), F) :- !, F = ~((G1 <=> H1)), normalise(G, G1), normalise(
 normalise('~|'(G, H), F) :- !, F = ~((G1 | H1)), normalise(G, G1), normalise(H, H1).
 normalise('~&'(G, H), F) :- !, F = ~((G1 & H1)), normalise(G, G1), normalise(H, H1).
 normalise(A0, A) :- term(A0, A).
+
+% G0 with a glued symbol at its root, as G, with its two symbols apart
+unglued(G0, G) :-
+  functor(G0, Glued, 2),
+  glued(Glued, Infix, Prefix),
+  G0 =.. [_, A, B0],
+  prefixed(Prefix, B0, B),
+  G =.. [Infix, A, B].
+
+prefixed(~, B, ~B).
+prefixed('$', B, '$'(B)).
+prefixed(?, [X|Xs] : B, '?'([X|Xs]) : B).
+prefixed('~?', [X|Xs] : B, ~('?'([X|Xs]) : B)).
+
+% a symbol read as one: an infix symbol, and then the prefix of its right operand
+glued(':~', :, ~).
+glued(':?', :, ?).
+glued(':~?', :, '~?').
+glued('&~', &, ~).
+glued('&?', &, ?).
+glued('&~?', &, '~?').
+glued('=>~', =>, ~).
+glued('=>?', =>, ?).
+glued('=>~?', =>, '~?').
+glued('<=~', <=, ~).
+glued('<=?', <=, ?).
+glued('<=~?', <=, '~?').
+glued('<=>~', <=>, ~).
+glued('<=>?', <=>, ?).
+glued('<=>~?', <=>, '~?').
+glued('<~>~', <~>, ~).
+glued('<~>?', <~>, ?).
+glued('<~>~?', <~>, '~?').
+glued('&$', &, $).
+glued('=>$', =>, $).
+glued('<=$', <=, $).
+glued('<=>$', <=>, $).
+glued('<~>$', <~>, $).
 
 % a quantifier's binders Xs and body G, renamed apart: read/1 gives binders of the same name in one
 % statement the same variable, but instantiation is unification
