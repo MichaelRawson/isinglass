@@ -21,7 +21,7 @@ equivalent. Mode is the transformation that the step performs, and decides what 
 The key of F & G is and(Ks), and of F | G or(Ks), where Ks are the keys of the operands, flattened,
 sorted and without duplicates.
 */
-:- module(normal, [normal/3, nnf/2]).
+:- module(normal, [normal/3, nnf/2, contradiction/1]).
 :- use_module(library(lists)).
 :- use_module(library(assoc)).
 :- use_module(ops).
@@ -138,3 +138,42 @@ operands(_, F, [F|Fs], Fs).
 
 spliced(Name, K, Ks0, Ks) :- ( K =.. [Name, Ls] -> append(Ls, Ks, Ks0) ; Ks0 = [K|Ks] ).
 
+% F is false by its key simplified further, as E simplifies ~(p <=> p) and ~(p => p) to ~$true. Not a
+% key of its own: tautologies that a prover keeps, p | ~p say, would all be $true in the pool
+contradiction(F) :- normal(simplify, F, K), simplified(K, '$false').
+
+% the key K0 with $true and $false simplified away, and with them complementary operands of & and |,
+% and F <=> F
+simplified(and(Ks), K) :- !, maplist(simplified, Ks, Ks1), simplified_junction(and, '$false', '$true', Ks1, K).
+simplified(or(Ks), K) :- !, maplist(simplified, Ks, Ks1), simplified_junction(or, '$true', '$false', Ks1, K).
+simplified(iff([A0, B0]), K) :- !, simplified(A0, A), simplified(B0, B), simplified_iff(A, B, K).
+simplified(~K0, K) :- !, simplified(K0, K1), complemented_key(K1, K).
+simplified(K0, K) :-
+  K0 =.. [Q, B, G0], ( Q == '!' ; Q == '?' ), !,
+  simplified(G0, G),
+  ( ( G == '$true' ; G == '$false' ) -> K = G ; K =.. [Q, B, G] ).
+simplified(K, K).
+
+% the operands Ks of a junction Name, spliced and sorted again: an absorbing operand, or one with its
+% complement, is the key, and units are dropped
+simplified_junction(Name, Absorbing, Unit, Ks0, K) :-
+  foldl(spliced(Name), Ks0, Ks1, []),
+  sort(Ks1, Ks2),
+  (   ( memberchk(Absorbing, Ks2) ; member(~L, Ks2), memberchk(L, Ks2) )
+  ->  K = Absorbing
+  ;   exclude(==(Unit), Ks2, Ks),
+      ( Ks = [] -> K = Unit ; Ks = [K] -> true ; K =.. [Name, Ks] )
+  ).
+
+simplified_iff(A, B, '$true') :- A == B, !.
+simplified_iff(A, B, K) :- A == '$true', !, K = B.
+simplified_iff(A, B, K) :- B == '$true', !, K = A.
+simplified_iff(A, B, K) :- A == '$false', !, complemented_key(B, K).
+simplified_iff(A, B, K) :- B == '$false', !, complemented_key(A, K).
+simplified_iff(A, B, K) :- complemented_key(A, C), C == B, !, K = '$false'.
+simplified_iff(A, B, iff(Ks)) :- msort([A, B], Ks).
+
+complemented_key('$true', '$false') :- !.
+complemented_key('$false', '$true') :- !.
+complemented_key(~K, K) :- !.
+complemented_key(K, ~K).

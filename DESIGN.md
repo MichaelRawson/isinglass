@@ -77,6 +77,7 @@ A general tableau search for preprocessing steps blows up, so each rule names it
   - δ eigenvariables instantiate the γ counterpart, skipping vacuous binders and conjuncts that are units of the key; failing that, only as many δ binders as the γ formula has are opened;
   - otherwise the conjunctive side becomes a _pool_ of parts by key, in which each branch of the other is looked up, or split further. Self-closing parts are found once per pool.
   - in nnf both formulas are also compared the other way round.
+  - a contradiction to another, as E simplifies `~(p <=> p)` to `~$true`, refutes the parent alone: its branches close against themselves, with δ formulas opened and only vacuous γ formulas, as a γ variable bound to a later eigenvariable would be out of its scope. A contradiction is false by its `simplify` key with `F <=> F`, `F | ~F` and `F & ~F` simplified too (`normal:contradiction/1`), which keys do not do, as tautologies a prover keeps would all be `$true` in the pool.
 - `transform(order)` reorders the outermost universals: as keys depend on the order of binders, there is no key to compare. It pairs as `base`, but a block of universals failing that is paired with a δ block in another order, read off by unifying their bodies.
 - Weakening: `pure` replaces the parent's pure predicates; `definition` weakens one `<=>` to `=>`.
 - `transform(shift)` puts the parent and the negated conclusion each into negation normal form and then miniscopes it (`miniscope.pl`), moving quantifiers inwards as far as they go, with a lemma for each move; the results are then paired as in `nnf`. The lemmas use `'$dne'`.
@@ -232,6 +233,7 @@ In the manner of "Ground Truth" (Voronkov et al.): each step's ground premise in
 - Our lambdapi printer builds its output in memory, and overflows the stack on SWV545-1.010's 885k-node terms.
 - SYN986+1.004 blows the stack in `read/1` with its deep `succ` terms, but checks with `ulimit -s unlimited`.
 - Some slowness during reconstruction, e.g. `PUZ135_1`'s self-superposition.
+- In `transform`, a branch splits its first formula that splits: small parts, `~(p & q)` say, split before a large disjunction double the branches it is split in, exponentially in their number (`B <=> D` against `R <=> D`, `R` regrouped). Splitting the largest first avoids it, but costs some 20% on PUZ074+1 and no proof of ours needs it.
 - E's `cdclpropres` is a SAT call: `rup` only does unit propagation, over ground clauses, so many fail. `ar` (reasoning modulo AC) is unknown.
 - cvc5 exits 0 on `unknown`, so `scripts/checksmt` would not notice a timeout.
 - Trealla corrupts some stored terms when `--optimise` inlines function definitions (`$drop_barrier` appears in them, e.g. SET103-6, GRP006-1); a Trealla bug, as yet without a small reproduction.

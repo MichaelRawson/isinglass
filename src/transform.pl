@@ -98,6 +98,12 @@ context(Mode, _, _, Fresh, ctx(Mode, Fresh, _)).
 % the binders of the outermost universals in another order: there is no key to compare
 % (Mode order compares as base, but for permuted/4)
 transformed(ctx(order, Fresh, Defs), H, _, Hs, M) :- !, conclusion(ctx(order, Fresh, Defs), H, Hs, M).
+% a contradiction, ~(p <=> p) say, which E simplifies to ~$true, to another: the parent is refuted alone
+transformed(Ctx, H, G, _, M) :-
+  H = _-F,
+  contradiction(F),
+  contradiction(G),
+  closed(Ctx, [H], [], M), !.
 transformed(ctx(Mode0, Fresh, Defs), H, G, Hs, M) :-
   H = _-F,
   weakened(Mode0, F, G, F1, Mode),
@@ -326,6 +332,18 @@ close(Ctx, H, Pool, M) :- closed(Ctx, [H], Pool, M).
 % are in the pool already. In Skolemisation, it may be a ? of the parent, not yet opened, and as keys
 % forget terms, each counterpart is tried, and then the other ways to close the branch
 closed(_, Branch, _, M) :- member(X-F, Branch), closes(F, X, M), !.
+% ...or, with no pool, as a contradiction is refuted alone (E simplifies p => p to $true), two
+% formulas of the branch close against each other, its δ formulas opened by eigenvariables and its
+% vacuous γ formulas by nothing (closing fills them in): a γ variable that a later eigenvariable
+% instantiated would be out of its scope
+closed(_, Branch, [], Y @ X) :- member(X-F, Branch), member(Y-G, Branch), G == ~F, !.
+closed(ctx(Mode, Fresh0, Defs), Branch, [], M) :-
+  select(X-F, Branch, Rest),
+  (   existentials(Mode, Fresh0-Fresh, unlimited, X-F, [_|_], H, M, M1)
+  ;   universals(X-F, Vs, H, M, M1), Vs = [_|_], H = _-G, \+ ( member(V, Vs), occurs(V, G) ),
+      Fresh = Fresh0
+  ), !,
+  closed(ctx(Mode, Fresh, Defs), [H|Rest], [], M1).
 closed(Ctx, Branch, Pool, M) :-
   Ctx = ctx(skolem(Ss), _, _),
   member(X-F, Branch),
