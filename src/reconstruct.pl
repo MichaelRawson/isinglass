@@ -396,15 +396,27 @@ rewrite_literal(Fresh, Hs, K, Y, E, Eq, Body) :-
   refutes(~K1, X, Target, M),
   curried('$rewrite', ['$abs'('$VAR'(Fresh):Sort, Motive), Equation, Y], Rw),
   applied(M, Rw, Body).
-% ...or K becomes a trivial inequality, as when A = B is resolved with f(A) != f(B)
+% ...or K becomes a trivial inequality, as when A = B is resolved with f(A) != f(B): K is S = S
+% rewritten, for S either side of K, which superposition may first instantiate, by unifying a side of
+% A = B with a subterm of K (g(f(X)) != X by f(g(a)) = a)
 rewrite_literal(Fresh, _, ~K, Y, E, Eq, Y @ Rw) :-
-  K = '$='(A, S, _),
+  K = '$='(A, S0, T0),
+  ( true ; superposed(Eq, K) ),
+  ( S = S0 ; S = T0 ),
   orientation(Eq, E, Sort, L, R, Equation),
   rewritten('$='(A, S, S), K, rw(Sort, L, R), '$VAR'(Fresh), Motive),
   curried('$rewrite', ['$abs'('$VAR'(Fresh):Sort, Motive), Equation, '$refl'], Rw).
 
 orientation('$='(S, A, B), E, S, A, B, E).
 orientation('$='(S, A, B), E, S, B, A, '$sym' @ E).
+
+% a side of the equation, not a variable, unifies with a compound subterm of K
+superposed('$='(_, A, B), K) :-
+  ( Side = A ; Side = B ),
+  nonvar(Side),
+  subterm(K, T),
+  compound(T),
+  unify_with_occurs_check(T, Side).
 
 % literal K becomes K1 by rewriting L to R, of sort S, at some occurrences, which are Z in Motive;
 % rewrites are only where the sort is S (a variable side would otherwise unify with any term), which
