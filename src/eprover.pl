@@ -25,7 +25,7 @@ load_statement(annotated(Language0, Name, Role, Formula0, Source)) :-
   clause_language(Language0, Formula0, Language, Formula1),
   typed([], Formula1, Formula2),
   record_source(Source),
-  definition_statement(Source, Formula2, Formula),
+  definition_statement(Source, Name, Formula2, Formula),
   how(Role, Source, Name, Formula, How),
   conclusion(Language, How, Formula, Conclusion),
   record(step(Name, Conclusion, How)).
@@ -54,10 +54,11 @@ nested(inference(Rule, _, Parents), [Rule], Parents, []).
 
 how(conjecture, file(_, Input), _, _, conjecture(Input)) :- !.
 how(Role, file(_, Input), _, _, input(Role, Input)) :- !.
-how(_, introduced(definition, Info, _), _, F, tactic(Tactic, [Name])) :-
+how(_, introduced(definition, Info, _), Name, F, tactic(Tactic, [Parent])) :-
   new_symbols(Info, [Symbol]),
   predicate_definition(F, Symbol, _, Tactic), !,
-  definition_name(Symbol, Name).
+  reordered_name(Name, Reordered),
+  ( step(Reordered, _, _) -> Parent = Reordered ; definition_name(Symbol, Parent) ).
 how(_, Parent, _, _, tactic(Tactic, [Parent])) :-
   atom(Parent),
   named(step, _, Parent), !,
@@ -159,15 +160,24 @@ clausal_parents(Rule, [P], [P, P]) :- clausal_rule(Rule, Tactic), ( Tactic = res
 clausal_parents(_, Ps, Ps).
 
 % E defines a predicate as P <=> F, or ~P <=> F for a component F of a clause (see
-% general splitting in vampire.pl). The definition itself is recorded first
-definition_statement(introduced(definition, Info, _), F0, F) :-
+% general splitting in vampire.pl). The definition itself is recorded first, with its binders in the
+% order of the arguments; E's order is kept in its statements, so where they differ, the definition
+% is restated in E's order, as a step of its own
+definition_statement(introduced(definition, Info, _), Name, F, F) :-
   new_symbols(Info, [Symbol]),
-  predicate_definition(F0, Symbol, Definition0, _), !,
+  predicate_definition(F, Symbol, Definition0, _), !,
   argument_order(Definition0, Definition),
-  same_binders(F0, Definition, F),
-  definition_name(Symbol, Name),
-  record(step(Name, formula(Definition), define(Symbol))).
-definition_statement(_, F, F).
+  definition_name(Symbol, Defined),
+  record(step(Defined, formula(Definition), define(Symbol))),
+  reordered(Name, Defined, Definition0, Definition).
+definition_statement(_, _, F, F).
+
+reordered(_, _, D0, D) :- D0 == D, !.
+reordered(Name, Defined, D0, _) :-
+  reordered_name(Name, Reordered),
+  record(step(Reordered, formula(D0), tactic(transform(order), [Defined]))).
+
+reordered_name(Name, Reordered) :- atom_concat(Name, '_order', Reordered).
 
 predicate_definition(F, Symbol, D, transform(nnf)) :-
   quantifier_prefix('!', F, Bs, (~A <=> C)), !,

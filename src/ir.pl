@@ -29,7 +29,7 @@ Proofs, in minimal logic with an abstract ⊥ ('$false'):
 and '$at'(P, T) its application (applied_motives/2); both occur only in head_type/2.
 */
 :- module(ir, [clause_type/2, step_type/2, reference/2, cited_steps/1, head_type/2, inferred_premise/1, curried/3, rewrite_parts/4, applied_motives/2, arrow_sort/1, spine/3, proof_argument/1, term_size/2, named_step/1, rule_branches/3, not_exists_rule/2, formula_step/1, todo_rule/2, choice_axiom/4, proof_annotation/1,
-  defined_atom/2, defined_term/2, expanded/2, terms_unfolded/2, typed_clause/2]).
+  defined_atom/2, defined_term/2, expanded/2, expanded/3, terms_unfolded/2, typed_clause/2]).
 :- use_module(library(lists)).
 :- use_module(library(assoc)).
 :- use_module(ops).
@@ -140,22 +140,32 @@ choice_axiom(Symbol, Bs, F, A) :-
 defined_atom(A, Body) :-
   compound(A),
   A =.. [P|Ts],
-  ir_step(_, formula(_), definition(P, Bs, Body0)),
+  introduced(P, definition),
+  ir_step(_, Conclusion, definition(P, Bs, Body0)),
+  Conclusion = formula(_),
   binder_variables(Bs, Xs),
   substitute_all(Xs, Ts, Body0, Body).
 defined_atom(A, Body) :-
   atom(A),
-  ir_step(_, formula(_), definition(A, [], Body)).
+  introduced(A, definition),
+  ir_step(_, Conclusion, definition(A, [], Body)),
+  Conclusion = formula(_).
 
 % the canonical formula F0 with each defined atom and term unfolded, throughout (definitions are not
 % circular)
-expanded(F0, F) :- opened(F0, F1), unfolded(F1, F2), ( F2 == F1 -> F = F0 ; canonical(F2, F) ).
+expanded(F0, F) :- expanded([], F0, F).
 
-unfolded(F0, F) :- quantifier(F0, Q, B, G0), !, unfolded(G0, G), F =.. [Q, B, G].
-unfolded(F0, F) :- connective(F0, _), !, map_arguments(unfolded, F0, F).
-unfolded(A0, F) :-
+% ...but for the atoms of the predicates Ps
+expanded(Ps, F0, F) :- opened(F0, F1), unfolded(Ps, F1, F2), ( F2 == F1 -> F = F0 ; canonical(F2, F) ).
+
+unfolded(Ps, F0, F) :- quantifier(F0, Q, B, G0), !, unfolded(Ps, G0, G), F =.. [Q, B, G].
+unfolded(Ps, F0, F) :- connective(F0, _), !, map_arguments(unfolded(Ps), F0, F).
+unfolded(Ps, A0, F) :-
   unfolded_arguments(A0, A),
-  ( defined_atom(A, Body0) -> opened(Body0, Body), unfolded(Body, F) ; F = A ).
+  (   \+ ( functor(A, P, _), memberchk(P, Ps) ), defined_atom(A, Body0)
+  ->  opened(Body0, Body), unfolded(Ps, Body, F)
+  ;   F = A
+  ).
 
 unfolded_arguments(A0, A) :- compound(A0), !, map_arguments(unfolded_term, A0, A).
 unfolded_arguments(A, A).

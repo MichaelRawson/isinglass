@@ -43,7 +43,7 @@ The script runs `main(Frontend, Backend, Options)` in `src/main.pl` with SWI.
 - A head may be any term: `'$lam'(X, F, N) @ M` is a lemma `X : F` proved by `M` (back ends may print a `let`). Its λ states the hypothesis's type.
 - Rewriting is `'$rewrite' : Π (P : S > $o). S = T → P S → P T`, with an explicit motive `'$abs'(X:S, A)` (THF's `^[X:S] : A`), as inferring it would be higher-order unification; its application `'$at'(P, T)` is β-reduced as soon as `P` is known (`ir:applied_motives/2`). Arrow sorts and `'$at'` occur only in `ir:head_type/2`, so the logic stays first-order.
 - AVATAR splits: a split symbol is a predicate definition of no arguments whose body is its clause's type. A hypothesis `¬¬Split` is used as `H (λ d, d ts …)`, and `¬Split` is refuted by proving the definition, `H (λ xs hs, …)`.
-- Function definitions `definition(F, Bs, T)` conclude the unit clause `F(Xs) = T`, either way round; predicate definitions `definition(P, Bs, F)` conclude `![Bs] : (P(Xs) <=> F)`. Both are conservative extensions, so these steps are axioms, and back ends define the symbols. A formula is of any type that differs from it by unfolding definitions (`ir:expanded/2`); a body cites only earlier definitions, so unfolding terminates.
+- Function definitions `definition(F, Bs, T)` conclude the unit clause `F(Xs) = T`, either way round; predicate definitions `definition(P, Bs, F)` conclude `![Bs] : (P(Xs) <=> F)`. Both are conservative extensions, so these steps are axioms, and back ends define the symbols. A formula is of any type that differs from it by unfolding definitions (`ir:expanded/2`); a body cites only earlier definitions, so unfolding terminates. A defined atom is looked up only if its symbol is `introduced(P, definition)`, as the steps are not indexed by symbol.
 - Skolem symbols: `skolem_def(Sk, Bs, F)` defines `Sk(Xs)` as Hilbert's choice of the δ formula `F = ?[Y:S] : T`. Its step `'$def:Sk'` concludes the choice axiom `![Bs] : (F => T[Sk(Xs)/Y])` (`ir:choice_axiom/4`), which opens `F` like any other step, and is recorded just before its first use.
 
 ## Classical Logic and Conjectures
@@ -77,9 +77,10 @@ A general tableau search for preprocessing steps blows up, so each rule names it
   - δ eigenvariables instantiate the γ counterpart, skipping vacuous binders and conjuncts that are units of the key; failing that, only as many δ binders as the γ formula has are opened;
   - otherwise the conjunctive side becomes a _pool_ of parts by key, in which each branch of the other is looked up, or split further. Self-closing parts are found once per pool.
   - in nnf both formulas are also compared the other way round.
+- `transform(order)` reorders the outermost universals: as keys depend on the order of binders, there is no key to compare. It pairs as `base`, but a block of universals failing that is paired with a δ block in another order, read off by unifying their bodies.
 - Weakening: `pure` replaces the parent's pure predicates; `definition` weakens one `<=>` to `=>`.
 - `transform(shift)` puts the parent and the negated conclusion each into negation normal form and then miniscopes it (`miniscope.pl`), moving quantifiers inwards as far as they go, with a lemma for each move; the results are then paired as in `nnf`. The lemmas use `'$dne'`.
-- `transform(fold)` unfolds both sides throughout, then compares as `base`.
+- `transform(fold)` unfolds both sides throughout, then compares as `base`. Where parent and conclusion both define the same `P`, `![Xs] : (P(Xs) <=> F)`, `P` is not unfolded, as both sides would then be the same twice over.
 - Skolemisation (`transform(skolem)`) opens a δ formula by the choice axiom of a Skolem term read off the conclusion, so no prover convention is assumed. Keys forget Skolem terms, so counterparts are ambiguous: branches are closed smallest first, so a wrong counterpart fails early (ITP009+2). Vampire's `skolemize` hints settle the choice where given (`skolem_hint/2`, checked only by count), without which LCL652+1.015 is exponential. A type may be chosen too.
 - `clausify` refutes the parent by the clause's literals: one part of each conjunction, every branch of each disjunction. Its only search is the choice of conjunct. A clause conclusion not over the parent's outermost universals (the AVATAR shape) is refuted the same way.
 
@@ -149,6 +150,7 @@ Proofs are printed by `eprover --proof-object=3`, at which each clausal inferenc
 
 - Nested transformations are one step, by the strongest of them. Preprocessing of a clause, or of the negation of an atomic conjecture, is as for Vampire.
 - After Skolemisation, `distribute` and `shift_quantors` are skipped: `split_conjunct` clausifies the formula before them. Where a `distribute` is cited otherwise, it is `todo`. Before Skolemisation, E moves quantifiers inwards by `shift_quantors`, which is checked.
+- E prints the binders of a definition over several variables in another order than its atom's arguments. `'$def:P'` has them in the argument order, and where E's differs, a step `transform(order)` restates it in E's order, from which E's statements follow.
 - The half of a definition that `split_equiv` takes before `apply_def` is not printed, so it is recorded as a step.
 - A component `C` of a clause is named by `~P <=> C`, so `P` is defined as for general splitting.
 - E leaves `$false` and `~$true` in clauses, which `logic:formula_clause/2` drops.
@@ -231,7 +233,6 @@ In the manner of "Ground Truth" (Voronkov et al.): each step's ground premise in
 - SYN986+1.004 blows the stack in `read/1` with its deep `succ` terms, but checks with `ulimit -s unlimited`.
 - Some slowness during reconstruction, e.g. `PUZ135_1`'s self-superposition.
 - E's `cdclpropres` is a SAT call: `rup` only does unit propagation, over ground clauses, so many fail. `ar` (reasoning modulo AC) is unknown.
-- E's definitions over several variables are printed with binders in another order than their atom's arguments, and then `split_equiv` may fail (PUZ061+1).
 - cvc5 exits 0 on `unknown`, so `scripts/checksmt` would not notice a timeout.
 - Trealla corrupts some stored terms when `--optimise` inlines function definitions (`$drop_barrier` appears in them, e.g. SET103-6, GRP006-1); a Trealla bug, as yet without a small reproduction.
 

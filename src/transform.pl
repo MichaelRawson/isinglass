@@ -29,10 +29,12 @@ of each disjunction; the only search is the choice of part.
 
 % the parent is a hypothesis X : F; in definition folding, both it and the conclusion are unfolded
 % (ir:expanded/2), types that redexes state
+% (a definition of P folded into another of P is unfolded but for P, which would be the same twice)
 transform(fold, Fresh, Hs0, [Parent|_], M) :- !,
-  expanded_hypotheses(Hs0, Hs, M, '$lam'(X, '$proof'(F), M1) @ Parent),
   parent_formula(Parent, F0),
-  expanded(F0, F),
+  kept_definiendum(F0, Hs0, Ps),
+  expanded_hypotheses(Hs0, Ps, Hs, M, '$lam'(X, '$proof'(F), M1) @ Parent),
+  expanded(Ps, F0, F),
   transformed_from(base, Fresh, Hs, X-F, M1).
 % quantifiers moved inwards: the parent and the negated conclusion are put into negation normal form,
 % then miniscoped, and are then counterparts
@@ -68,18 +70,34 @@ shifted(Fresh, X-F, H, M, M2) :-
   pair(ctx(nnf, Fresh, _), X-F, N-(~G), R),
   miniscope(Fresh, Y-G, H, M1, M2).
 
-% M binds the hypotheses Hs, which are Hs0 with their types unfolded, and then is M1
-expanded_hypotheses([], [], M, M).
-expanded_hypotheses([X-T|Hs0], [H|Hs], M, M1) :-
-  expanded(T, T1),
+% M binds the hypotheses Hs, which are Hs0 with their types unfolded but for the predicates Ps, and
+% then is M1
+expanded_hypotheses([], _, [], M, M).
+expanded_hypotheses([X-T|Hs0], Ps, [H|Hs], M, M1) :-
+  expanded(Ps, T, T1),
   ( T1 == T -> H = X-T, M = M0 ; H = Y-T1, M = '$lam'(Y, '$proof'(T1), M0) @ X ),
-  expanded_hypotheses(Hs0, Hs, M0, M1).
+  expanded_hypotheses(Hs0, Ps, Hs, M0, M1).
+
+% the predicate P defined by both the parent F and the conclusion, ![Xs] : (P(Xs) <=> ...), if any
+kept_definiendum(F, [_-(~G)], [P]) :-
+  defined_by(F, P),
+  defined_by(G, P), !.
+kept_definiendum(_, _, []).
+
+defined_by(F, P) :-
+  quantifier_prefix('!', F, _, (A <=> _)),
+  \+ connective(A, _),
+  defined_atom(A, _),
+  functor(A, P, _).
 
 % Ctx is ctx(Mode, Fresh, Defs), with Defs the Skolem definitions so far, an open list; the Skolem
 % symbols are those of the conclusion G that are not in the parent F
 context(skolem, F, G, Fresh, ctx(skolem(Ss), Fresh, _)) :- !, skolem_symbols(F, G, Ss).
 context(Mode, _, _, Fresh, ctx(Mode, Fresh, _)).
 
+% the binders of the outermost universals in another order: there is no key to compare
+% (Mode order compares as base, but for permuted/4)
+transformed(ctx(order, Fresh, Defs), H, _, Hs, M) :- !, conclusion(ctx(order, Fresh, Defs), H, Hs, M).
 transformed(ctx(Mode0, Fresh, Defs), H, G, Hs, M) :-
   H = _-F,
   weakened(Mode0, F, G, F1, Mode),
@@ -178,7 +196,9 @@ pair(Ctx, X-F, Y-G, M) :- skolemised(Ctx, Y-G, [F], H, M, M1), pair(Ctx, X-F, H,
 pair(Ctx, X-F, Y-G, M) :- alpha_like(F), !, pool(Ctx, [X-F], Pool, M, M1), close(Ctx, Y-G, Pool, M1).
 pair(Ctx, X-F, Y-G, M) :- alpha_like(G), !, pool(Ctx, [Y-G], Pool, M, M1), close(Ctx, X-F, Pool, M1).
 pair(Ctx, X-F, Y-G, M) :- split(X-F, Branches, M), !, ordered(Ctx, Branches, Bs), branches(Ctx, Bs, Y-G).
-pair(Ctx, X-F, Y-G, M) :- split(Y-G, Branches, M), ordered(Ctx, Branches, Bs), branches(Ctx, Bs, X-F).
+pair(Ctx, X-F, Y-G, M) :- split(Y-G, Branches, M), !, ordered(Ctx, Branches, Bs), branches(Ctx, Bs, X-F).
+pair(Ctx, X-F, Y-G, M) :- permuted(Ctx, X-F, Y-G, M), !.
+pair(Ctx, X-F, Y-G, M) :- permuted(Ctx, Y-G, X-F, M).
 
 % the parts of each branch are the pool of the other formula
 branches(_, [], _).
@@ -209,6 +229,18 @@ same_occurring(Mode, Es0, F, Vs0, T) :-
   Mode \= skolem(_),
   normal(Mode, F, KF), occurring(Es0, KF, Es),
   normal(Mode, T, KT), occurring(Vs0, KT, Es).
+
+% ...or, in Mode order, failing that, in another order, as E prints the binders of a definition in
+% another order than its arguments (see eprover.pl): the bodies are the same but for the order, so
+% unifying them gives each variable its eigenvariable
+permuted(ctx(Mode, Fresh0, Defs), D, G, M) :-
+  Mode == order,
+  universals(G, Vs, G1, M1, M2),
+  Vs = [_, _|_],
+  existentials(Mode, Fresh0-Fresh, Vs, D, Es, D1, M, M1),
+  same_length(Es, Vs),
+  D1 = _-(~T), G1 = _-T,
+  pair(ctx(Mode, Fresh, Defs), G1, D1, M2), !.
 
 limit(skolem(_), Vs, Vs) :- !.
 limit(_, _, unlimited).
