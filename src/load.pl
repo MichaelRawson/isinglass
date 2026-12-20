@@ -82,6 +82,12 @@ tptp_op(1104, xfx, '=>$').
 tptp_op(1104, xfx, '<=$').
 tptp_op(1105, xfx, '<=>$').
 tptp_op(1105, xfx, '<~>$').
+tptp_op(450, xfy, ':~$').
+tptp_op(1103, xfx, '&~$').
+tptp_op(1104, xfx, '=>~$').
+tptp_op(1104, xfx, '<=~$').
+tptp_op(1105, xfx, '<=>~$').
+tptp_op(1105, xfx, '<~>~$').
 
 % Prolog's own prefix operators named by words (such as table and dynamic) are removed, as they may
 % be TPTP symbols
@@ -179,6 +185,7 @@ unglued(G0, G) :-
 
 prefixed(~, B, ~B).
 prefixed('$', B, '$'(B)).
+prefixed('~$', B, ~'$'(B)).
 prefixed(?, [X|Xs] : B, '?'([X|Xs]) : B).
 prefixed('~?', [X|Xs] : B, ~('?'([X|Xs]) : B)).
 
@@ -206,6 +213,12 @@ glued('=>$', =>, $).
 glued('<=$', <=, $).
 glued('<=>$', <=>, $).
 glued('<~>$', <~>, $).
+glued(':~$', :, '~$').
+glued('&~$', &, '~$').
+glued('=>~$', =>, '~$').
+glued('<=~$', <=, '~$').
+glued('<=>~$', <=>, '~$').
+glued('<~>~$', <~>, '~$').
 
 % a quantifier's binders Xs and body G, renamed apart: read/1 gives binders of the same name in one
 % statement the same variable, but instantiation is unification
