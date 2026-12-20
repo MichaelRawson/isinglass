@@ -28,14 +28,14 @@ of each disjunction; the only search is the choice of part.
 :- use_module(utils).
 
 % the parent is a hypothesis X : F; in definition folding, both it and the conclusion are unfolded
-% (ir:expanded/2), types that redexes state
+% (ir:expanded/2), types that redexes state, and compared in the Mode
 % (a definition of P folded into another of P is unfolded but for P, which would be the same twice)
-transform(fold, Fresh, Hs0, [Parent|_], M) :- !,
+transform(fold(Mode), Fresh, Hs0, [Parent|_], M) :- !,
   parent_formula(Parent, F0),
   kept_definiendum(F0, Hs0, Ps),
   expanded_hypotheses(Hs0, Ps, Hs, M, '$lam'(X, '$proof'(F), M1) @ Parent),
   expanded(Ps, F0, F),
-  transformed_from(base, Fresh, Hs, X-F, M1).
+  transformed_from(Mode, Fresh, Hs, X-F, M1).
 % quantifiers moved inwards: the parent and the negated conclusion are put into negation normal form,
 % then miniscoped, and are then counterparts
 transform(shift, Fresh, [Y-G], [Parent], '$lam'(X, '$proof'(F), M) @ Parent) :- !,
@@ -350,6 +350,15 @@ closed(Ctx, Branch, Pool, M) :-
   normal(skolem(Ss), F, K),
   member(keys(K, _, _)-Y-G, Pool),
   pair(Ctx, X-F, Y-G, M), !.
+% ...or a formula that is false by its key, ~(p => p) say, is refuted alone: the key forgets it, so it
+% has no counterpart (a disjunction is split first, as keys of nested ones would be quadratic)
+closed(Ctx, Branch, [_|_], M) :-
+  Ctx = ctx(Mode, _, _),
+  simplifies(Mode),
+  member(X-F, Branch),
+  \+ disjunctive(Mode, F),
+  normal(Mode, F, '$false'),
+  closed(Ctx, [X-F], [], M), !.
 closed(Ctx, Branch, Pool, M) :-
   Ctx = ctx(Mode, _, _),
   Mode \= skolem(_),

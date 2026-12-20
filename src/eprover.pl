@@ -98,10 +98,12 @@ inferred([Rule|_], Parents, Definitions, _, _, todo(Rule, Parents1)) :- append(P
 folded(Rules, Parent, Definitions, _, _, tactic(components, [Parent|Definitions])) :-
   each(member(R, Rules), R == apply_def),
   step(Parent, clause(_, _), _), !.
-% simplification first is not a step of its own, as folding mostly forgets it (it compares as base)
-folded(Rules, Parent, Definitions, _, _, tactic(transform(fold), [Parent|Definitions])) :-
-  each(member(R, Rules), ( R == apply_def ; R == fof_simplification )), !.
-folded(Rules, Parent, Definitions, Name, F, tactic(transform(fold), [Middle|Definitions])) :-
+% simplification first is not a step of its own, as E does not print its result: folding forgets it. It
+% must not where there was none, as half a definition P => F, unfolded, is F => F, which is $true
+folded(Rules, Parent, Definitions, _, _, tactic(transform(fold(Mode)), [Parent|Definitions])) :-
+  each(member(R, Rules), ( R == apply_def ; R == fof_simplification )), !,
+  ( memberchk(fof_simplification, Rules) -> Mode = simplify ; Mode = base ).
+folded(Rules, Parent, Definitions, Name, F, tactic(transform(fold(base)), [Middle|Definitions])) :-
   append(Applied, [split_equiv], Rules),
   each(member(R, Applied), R == apply_def),
   step(Parent, formula(D), _),

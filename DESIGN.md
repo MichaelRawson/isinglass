@@ -72,17 +72,18 @@ A tactic builds an IR term of the conclusion's type, given that the step is, say
 ### Preprocessing (`normal.pl`, `transform.pl`)
 A general tableau search for preprocessing steps blows up, so each rule names its transformation, and the tactic checks just that one.
 
-- Each transformation has a ground _key_ (`normal:normal/3`) forgetting what it may change: `base` (renaming, `~~`, `=>`, nesting and units of `&`/`|`, operand order, equation orientation, vacuous quantifiers), `ennf` (negation pushed to atoms, but for `<=>`), `nnf` (and `<=>` expanded), `simplify` (`$true`/`$false`), `pure(Ss)`, `skolem(Ss)` (Skolem terms and bound variables blurred). Keys are approximate, so small implementation differences do not matter.
+- Each transformation has a ground _key_ (`normal:normal/3`) forgetting what it may change: `base` (renaming, `~~`, `=>`, nesting and units of `&`/`|`, operand order, equation orientation, vacuous quantifiers), `ennf` (negation pushed to atoms, but for `<=>`), `nnf` (and `<=>` expanded), `simplify` (`$true`/`$false`, and `F => F` and `F <=> F` as `$true`), `pure(Ss)`, `skolem(Ss)` (Skolem terms and bound variables blurred). Keys are approximate, so small implementation differences do not matter.
 - `transform(Mode)` fails at once unless parent and conclusion have the same key. It then takes them apart in lockstep (`pair`):
   - literals close modulo symmetry, and a formula closes against its negation before either is taken apart (a chain of `<=>` splits exponentially, SYN007+1.014);
   - δ eigenvariables instantiate the γ counterpart, skipping vacuous binders and conjuncts that are units of the key; failing that, only as many δ binders as the γ formula has are opened;
   - otherwise the conjunctive side becomes a _pool_ of parts by key, in which each branch of the other is looked up, or split further. Self-closing parts are found once per pool.
   - in nnf both formulas are also compared the other way round.
-  - a contradiction to another, as E simplifies `~(p <=> p)` to `~$true`, refutes the parent alone: its branches close against themselves, with δ formulas opened and only vacuous γ formulas, as a γ variable bound to a later eigenvariable would be out of its scope. A contradiction is false by its `simplify` key with `F <=> F`, `F | ~F` and `F & ~F` simplified too (`normal:contradiction/1`), which keys do not do, as tautologies a prover keeps would all be `$true` in the pool.
+  - a contradiction to another, as E simplifies `~(p <=> p)` to `~$true`, refutes the parent alone: its branches close against themselves, with δ formulas opened and only vacuous γ formulas, as a γ variable bound to a later eigenvariable would be out of its scope. A contradiction is false by its `simplify` key with `F <=> F`, `F | ~F` and `F & ~F` simplified too (`normal:contradiction/1`). Keys do not do this for `F | ~F`, which provers keep, as such tautologies would all be `$true` in the pool.
+  - in `simplify`, a formula of a branch that is false by its key, `~(p => p)` say, is refuted alone likewise, as it has no counterpart.
 - `transform(order)` reorders the outermost universals: as keys depend on the order of binders, there is no key to compare. It pairs as `base`, but a block of universals failing that is paired with a δ block in another order, read off by unifying their bodies.
 - Weakening: `pure` replaces the parent's pure predicates; `definition` weakens one `<=>` to `=>`.
 - `transform(shift)` puts the parent and the negated conclusion each into negation normal form and then miniscopes it (`miniscope.pl`), moving quantifiers inwards as far as they go, with a lemma for each move; the results are then paired as in `nnf`. The lemmas use `'$dne'`.
-- `transform(fold)` unfolds both sides throughout, then compares as `base`. Where parent and conclusion both define the same `P`, `![Xs] : (P(Xs) <=> F)`, `P` is not unfolded, as both sides would then be the same twice over.
+- `transform(fold(Mode))` unfolds both sides throughout, then compares in the `Mode`: `base`, or `simplify` where E simplifies first without printing the result (SYN938+1). It is not always `simplify`, as half a definition, `P => F`, unfolds to `F => F`, which would be `$true`. Where parent and conclusion both define the same `P`, `![Xs] : (P(Xs) <=> F)`, `P` is not unfolded, as both sides would then be the same twice over.
 - Skolemisation (`transform(skolem)`) opens a δ formula by the choice axiom of a Skolem term read off the conclusion, so no prover convention is assumed. Keys forget Skolem terms, so counterparts are ambiguous: branches are closed smallest first, so a wrong counterpart fails early (ITP009+2). Vampire's `skolemize` hints settle the choice where given (`skolem_hint/2`, checked only by count), without which LCL652+1.015 is exponential. A type may be chosen too.
 - `clausify` refutes the parent by the clause's literals: one part of each conjunction, every branch of each disjunction. Its only search is the choice of conjunct. A clause conclusion not over the parent's outermost universals (the AVATAR shape) is refuted the same way.
 
@@ -98,7 +99,7 @@ A front end loads a prover's proof and maps its rules to the ATP-generic tactics
 | equality_factoring, inner_rewriting | `equality_factor` |
 | definition_unfolding | `unfold` |
 | definition_folding of function definitions, in a clause | `fold` |
-| definition_folding of predicate definitions, in a formula | `transform(fold)` |
+| definition_folding of predicate definitions, in a formula | `transform(fold(base))` |
 | function_definition, avatar_definition (introduced) | `definition` |
 | predicate_definition_introduction, equality_proxy_definition (introduced) | `transform(base)` or `transform(definition)`, from `'$def:P'` |
 | inequality_splitting_name_introduction (introduced) | `defined(tautology)` from `'$def:P'` |
@@ -149,7 +150,7 @@ Proofs are printed by `eprover --proof-object=3`, at which each clausal inferenc
 | skolemize | `transform(skolem)` |
 | introduced(definition) | `transform(base)` or `transform(nnf)`, from `'$def:P'` |
 | split_equiv | `transform(definition)`, or `clausify` into a clause |
-| apply_def | `components` in a clause, `transform(fold)` in a formula |
+| apply_def | `components` in a clause, `transform(fold(Mode))` in a formula |
 
 - Nested transformations are one step, by the strongest of them. Preprocessing of a clause, or of the negation of an atomic conjecture, is as for Vampire.
 - After Skolemisation, `distribute` and `shift_quantors` are skipped: `split_conjunct` clausifies the formula before them. Where a `distribute` is cited otherwise, it is `todo`. Before Skolemisation, E moves quantifiers inwards by `shift_quantors`, which is checked.
@@ -237,7 +238,6 @@ In the manner of "Ground Truth" (Voronkov et al.): each step's ground premise in
 - Some slowness during reconstruction, e.g. `PUZ135_1`'s self-superposition.
 - In `transform`, a branch splits its first formula that splits: small parts, `~(p & q)` say, split before a large disjunction double the branches it is split in, exponentially in their number (`B <=> D` against `R <=> D`, `R` regrouped). Splitting the largest first avoids it, but costs some 20% on PUZ074+1 and no proof of ours needs it.
 - E's `cdclpropres` is a SAT call: `rup` only does unit propagation, over ground clauses, so many fail.
-- E's `apply_def(fof_simplification(F))` does not print the simplified `F`, from which tautologies `p => p` are gone (but not `p | ~p`). `transform(fold)` does not simplify, so it fails where there were any (SYN938+1, the only such proof of ours).
 - cvc5 exits 0 on `unknown`, so `scripts/checksmt` would not notice a timeout.
 - Trealla corrupts some stored terms when `--optimise` inlines function definitions (`$drop_barrier` appears in them, e.g. SET103-6, GRP006-1); a Trealla bug, as yet without a small reproduction.
 

@@ -12,7 +12,8 @@ equivalent. Mode is the transformation that the step performs, and decides what 
                binders
   ennf         as base, and negation is pushed to the atoms, but for that of <=>
   nnf          as ennf, and <=> is expanded
-  simplify     as base, and $true and $false are simplified away
+  simplify     as base, and $true and $false are simplified away, and F => F and F <=> F are $true (but
+               not F | ~F, which provers keep)
   pure(Ss)     as simplify, with the atoms of a predicate N/A replaced by V, for each N/A-V in Ss
   skolem(Ss)   as ennf, and Skolemisation is forgotten: bound variables and the terms of the
                Skolem symbols Ss (an assoc) are all '$skolem' (a ? of the parent is a ! of its
@@ -21,7 +22,7 @@ equivalent. Mode is the transformation that the step performs, and decides what 
 The key of F & G is and(Ks), and of F | G or(Ks), where Ks are the keys of the operands, flattened,
 sorted and without duplicates.
 */
-:- module(normal, [normal/3, nnf/2, contradiction/1]).
+:- module(normal, [normal/3, simplifies/1, nnf/2, contradiction/1]).
 :- use_module(library(lists)).
 :- use_module(library(assoc)).
 :- use_module(ops).
@@ -54,6 +55,9 @@ shape(Mode, (F & G), K) :- !,
   shape(Mode, F, A), shape(Mode, G, B), conjunction(Mode, A, B, K).
 shape(Mode, (F | G), K) :- !,
   shape(Mode, F, A), shape(Mode, G, B), disjunction(Mode, A, B, K).
+shape(Mode, (F => G), K) :- simplifies(Mode), !,
+  shape(Mode, F, A), shape(Mode, G, B),
+  ( A == B -> K = '$true' ; negation(Mode, A, C), disjunction(Mode, C, B, K) ).
 shape(Mode, (F => G), K) :- !, shape(Mode, (~F | G), K).
 shape(nnf, (F <=> G), K) :- !, shape(nnf, ((~F | G) & (F | ~G)), K).
 shape(Mode, (F <=> G), K) :- !,
@@ -101,6 +105,7 @@ equivalence(Mode, '$true', B, B) :- simplifies(Mode), !.
 equivalence(Mode, A, '$true', A) :- simplifies(Mode), !.
 equivalence(Mode, '$false', B, K) :- simplifies(Mode), !, negation(Mode, B, K).
 equivalence(Mode, A, '$false', K) :- simplifies(Mode), !, negation(Mode, A, K).
+equivalence(Mode, A, B, '$true') :- simplifies(Mode), A == B, !.
 equivalence(_, A, B, (A <=> B)).
 
 % the binder X, bound in G, replaced by '$skolem': one named canonically is blurred in the atoms

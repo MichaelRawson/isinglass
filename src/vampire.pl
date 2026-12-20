@@ -49,7 +49,7 @@ how(_, inference(definition_folding, _, [Parent|Definitions]), _, tactic(fold, [
   step(Parent, clause(_, _), _),
   Definitions \== [],
   each(member(D, Definitions), function_definition(D)), !.
-how(_, inference(definition_folding, _, [Parent|Definitions]), _, tactic(transform(fold), [Parent|Definitions])) :-
+how(_, inference(definition_folding, _, [Parent|Definitions]), _, tactic(transform(fold(base)), [Parent|Definitions])) :-
   step(Parent, formula(_), _),
   Definitions \== [],
   each(member(D, Definitions), from_definition(D)), !.
