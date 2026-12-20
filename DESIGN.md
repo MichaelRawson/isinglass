@@ -235,6 +235,7 @@ In the manner of "Ground Truth" (Voronkov et al.): each step's ground premise in
 - Some slowness during reconstruction, e.g. `PUZ135_1`'s self-superposition.
 - In `transform`, a branch splits its first formula that splits: small parts, `~(p & q)` say, split before a large disjunction double the branches it is split in, exponentially in their number (`B <=> D` against `R <=> D`, `R` regrouped). Splitting the largest first avoids it, but costs some 20% on PUZ074+1 and no proof of ours needs it.
 - E's `cdclpropres` is a SAT call: `rup` only does unit propagation, over ground clauses, so many fail. `ar` (reasoning modulo AC) is unknown.
+- E's `apply_def(fof_simplification(F))` does not print the simplified `F`, from which tautologies `p => p` are gone (but not `p | ~p`). `transform(fold)` does not simplify, so it fails where there were any (SYN938+1, the only such proof of ours).
 - cvc5 exits 0 on `unknown`, so `scripts/checksmt` would not notice a timeout.
 - Trealla corrupts some stored terms when `--optimise` inlines function definitions (`$drop_barrier` appears in them, e.g. SET103-6, GRP006-1); a Trealla bug, as yet without a small reproduction.
 
