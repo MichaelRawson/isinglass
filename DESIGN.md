@@ -64,7 +64,7 @@ A tactic builds an IR term of the conclusion's type, given that the step is, say
 - Definition unfolding replaces each defined symbol innermost first, with its context rebuilt from a zipper of frames. Folding of function definitions needs no rewrites, as defined terms unfold by definition (`ir:terms_unfolded/2`): folded terms can be huge (SWV545-1.010).
 - `defined(Tactic)`: hypotheses' atoms of the cited definitions are unfolded where their bodies are literals, and `Tactic` refutes the conclusion as if stated with the bodies.
 - `tautology`: ground completion of the equations of the negative literals, then a fact is refuted by a hypothesis or a positive equation is reflexive.
-- `components` (general splitting) refutes the split hypothesis by proving the component clause, as for AVATAR, then the conclusion is a variant of the parent.
+- `components` (general splitting) refutes the split hypothesis by proving the component clause, as for AVATAR, then the conclusion is a variant of the parent. The hypothesis is kept, as the parent may have the split literal already (SYN067-1).
 - `first(Tactics)` is the first of `Tactics` that succeeds. A clausal step proves the definitions of its split literals first, so back ends define them before use.
 - A failed tactic or unknown rule leaves the step `todo`, with a warning; a `todo` step only warns about parents it cannot prove.
 

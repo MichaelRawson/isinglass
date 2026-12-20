@@ -272,14 +272,15 @@ triple_negation(X, C, Y, '$lam'(Z, '$proof'(~(~(~C))), '$lam'(Y, '$proof'(~C), M
 
 % general splitting: a hypothesis ~~P(ts), where P is the symbol of a cited definition, defined as the
 % negation of the type of a component clause, is refuted by proving the component, with hypotheses for
-% its literals; then the conclusion is a variant of the parent clause
+% its literals; then the conclusion is a variant of the parent clause. The hypothesis is kept, as the
+% parent may have a literal ~P(ts) too, from a component split before (SYN067-1)
 components(Fresh, Hs0, [Parent|Definitions], M) :-
   findall(P, ( member(Definition, Definitions), cited_definition(Definition, P) ), Ps),
   component_hypotheses(Hs0, Ps, Fresh, Hs, M, M1),
   variant(_, Hs, [Parent], M1).
 
 component_hypotheses([], _, _, [], M, M).
-component_hypotheses([X-(~(~A))|Hs0], Ps, Fresh0, Hs, M, M1) :-
+component_hypotheses([X-(~(~A))|Hs0], Ps, Fresh0, [X-(~(~A))|Hs], M, M1) :-
   functor(A, P, _),
   memberchk(P, Ps),
   defined_atom(A, ~T),
