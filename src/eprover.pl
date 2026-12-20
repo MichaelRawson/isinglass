@@ -155,6 +155,7 @@ clausal_rule(er, variant).
 clausal_rule(cn, variant).
 clausal_rule(condense, variant).
 clausal_rule(cdclpropres, rup).
+clausal_rule(ar, ac).
 
 clausal_parents(Rule, [P], [P, P]) :- clausal_rule(Rule, Tactic), ( Tactic = resolve ; Tactic = first([resolve|_]) ), !.
 clausal_parents(_, Ps, Ps).

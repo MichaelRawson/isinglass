@@ -64,6 +64,7 @@ A tactic builds an IR term of the conclusion's type, given that the step is, say
 - Definition unfolding replaces each defined symbol innermost first, with its context rebuilt from a zipper of frames. Folding of function definitions needs no rewrites, as defined terms unfold by definition (`ir:terms_unfolded/2`): folded terms can be huge (SWV545-1.010).
 - `defined(Tactic)`: hypotheses' atoms of the cited definitions are unfolded where their bodies are literals, and `Tactic` refutes the conclusion as if stated with the bodies.
 - `tautology`: ground completion of the equations of the negative literals, then a fact is refuted by a hypothesis or a positive equation is reflexive.
+- `ac`: the conclusion is a variant of the parent without its inequalities whose sides are equal by the other parents, commutativity and associativity. Both sides are rewritten by instances of these to a normal form, products nested to the right with their factors in order, so there is no search. A swap inside a product, `A (B C)` to `B (A C)`, is three rewrites.
 - `components` (general splitting) refutes the split hypothesis by proving the component clause, as for AVATAR, then the conclusion is a variant of the parent. The hypothesis is kept, as the parent may have the split literal already (SYN067-1).
 - `first(Tactics)` is the first of `Tactics` that succeeds. A clausal step proves the definitions of its split literals first, so back ends define them before use.
 - A failed tactic or unknown rule leaves the step `todo`, with a warning; a `todo` step only warns about parents it cannot prove.
@@ -139,6 +140,7 @@ Proofs are printed by `eprover --proof-object=3`, at which each clausal inferenc
 | ef | `first([variant, equality_factor])` |
 | er, cn, condense, a step copied by name | `variant` |
 | cdclpropres | `rup` |
+| ar | `ac` |
 | split_conjunct | `variant` of a clause, else `clausify` |
 | variable_rename | `transform(base)` |
 | fof_simplification | `transform(simplify)` |
@@ -234,7 +236,7 @@ In the manner of "Ground Truth" (Voronkov et al.): each step's ground premise in
 - SYN986+1.004 blows the stack in `read/1` with its deep `succ` terms, but checks with `ulimit -s unlimited`.
 - Some slowness during reconstruction, e.g. `PUZ135_1`'s self-superposition.
 - In `transform`, a branch splits its first formula that splits: small parts, `~(p & q)` say, split before a large disjunction double the branches it is split in, exponentially in their number (`B <=> D` against `R <=> D`, `R` regrouped). Splitting the largest first avoids it, but costs some 20% on PUZ074+1 and no proof of ours needs it.
-- E's `cdclpropres` is a SAT call: `rup` only does unit propagation, over ground clauses, so many fail. `ar` (reasoning modulo AC) is unknown.
+- E's `cdclpropres` is a SAT call: `rup` only does unit propagation, over ground clauses, so many fail.
 - E's `apply_def(fof_simplification(F))` does not print the simplified `F`, from which tautologies `p => p` are gone (but not `p | ~p`). `transform(fold)` does not simplify, so it fails where there were any (SYN938+1, the only such proof of ours).
 - cvc5 exits 0 on `unknown`, so `scripts/checksmt` would not notice a timeout.
 - Trealla corrupts some stored terms when `--optimise` inlines function definitions (`$drop_barrier` appears in them, e.g. SET103-6, GRP006-1); a Trealla bug, as yet without a small reproduction.

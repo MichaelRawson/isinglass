@@ -343,12 +343,86 @@ normalised_all(Fresh, Rules, [H0|Hs0], [H|Hs], M, M1) :-
 normalised(Fresh, Rules, X-T, H, M, M1) :-
   member(E-'$='(S, L, R), Rules),
   occurs(L, T), !,
-  substitute(L, '$VAR'(Fresh), T, Motive),
-  substitute(L, R, T, T0),
-  curried('$rewrite', ['$abs'('$VAR'(Fresh):S, Motive), E, X], Rw),
-  M = '$lam'(Y, '$proof'(T0), M0) @ Rw,
-  normalised(Fresh, Rules, Y-T0, H, M0, M1).
+  replaced(Fresh, E-'$='(S, L, R), X-T, H0, M, M0),
+  normalised(Fresh, Rules, H0, H, M0, M1).
 normalised(_, _, H, H, M, M).
+
+% X : T is Y : T1, with every occurrence of L in T rewritten to R by E : L = R
+replaced(Fresh, E-'$='(S, L, R), X-T, Y-T1, '$lam'(Y, '$proof'(T1), M) @ Rw, M) :-
+  substitute(L, '$VAR'(Fresh), T, Motive),
+  substitute(L, R, T, T1),
+  curried('$rewrite', ['$abs'('$VAR'(Fresh):S, Motive), E, X], Rw).
+
+% reasoning modulo AC: the conclusion is a variant of the premise without its inequalities S != T whose
+% sides are the same up to the Laws, unit premises that state commutativity and associativity
+ac(Fresh, Hs, [Premise|Laws], M) :-
+  premise(Premise, Ts, Ks),
+  foldl(ac_literal(Fresh, Laws), Ks, Ms, [], Others),
+  pairs_keys_values(Others, Ls, Ns),
+  first_fail(matches(Hs), matches_count(Hs), Ls, Ns),
+  instance(Premise, Ts, Ms, M).
+
+ac_literal(Fresh, Laws, K, '$lam'(X, '$proof'(K), M), Others, Others) :-
+  K = ~'$='(_, _, _),
+  ac_refuted(Fresh, Laws, X-K, M), !.
+ac_literal(_, _, K, M, Others, [K-M|Others]).
+
+% M refutes X : S != T by rewriting both sides to a normal form, innermost first: products nested to
+% the right, with the factors in the standard order. There is no search, and the variables of the
+% premise are constants here, so this does not depend on how they are instantiated later
+ac_refuted(Fresh, Laws, X-K, M) :-
+  inner_subterm(K, U),
+  ac_rewrites(Laws, U, Rewrites), !,
+  foldl(ac_rewritten(Fresh, Laws), Rewrites, (X-K)/M, H/M1),
+  ac_refuted(Fresh, Laws, H, M1).
+ac_refuted(_, _, X-(~'$='(_, S, T)), X @ '$refl') :- S == T.
+
+inner_subterm(T, S) :- compound(T), T =.. [_|Ts], member(U, Ts), inner_subterm(U, S).
+inner_subterm(T, T) :- compound(T).
+
+% U, whose arguments are in normal form, is brought nearer to it by the Rewrites L-R, in order, each an
+% instance of a law: (A B) C to A (B C)
+ac_rewrites(Laws, U, [U-V]) :-
+  U =.. [F, P, C],
+  product(P, F, A, B),
+  nested(F, A, B, C, _, V),
+  law(Laws, U-V, _, _, _).
+% ...A (B C) to (A B) C to (B A) C to B (A C), if B @< A
+ac_rewrites(Laws, U, Rewrites) :-
+  U =.. [F, A, P],
+  product(P, F, B, C),
+  nested(F, A, B, C, V, _),
+  law(Laws, U-V, _, _, _), !,
+  B @< A,
+  nested(F, B, A, C, W, R),
+  W =.. [F, BA, _],
+  V =.. [F, AB, _],
+  law(Laws, AB-BA, _, _, _),
+  Rewrites = [U-V, AB-BA, W-R].
+% ...or A B to B A, if B @< A, and B is not a product to be kept on the right, as above
+ac_rewrites(Laws, U, [U-V]) :-
+  U =.. [F, A, B],
+  B @< A,
+  V =.. [F, B, A],
+  law(Laws, U-V, _, _, _).
+
+product(P, F, A, B) :- nonvar(P), P =.. [F, A, B].
+
+% L is (A B) C, and R is A (B C)
+nested(F, A, B, C, L, R) :- AB =.. [F, A, B], L =.. [F, AB, C], BC =.. [F, B, C], R =.. [F, A, BC].
+
+% L = R is an instance of a law, either way round: M1 : ⊥, given E : L = R, is M
+law(Laws, L-R, E-'$='(S, L, R), M, M1) :-
+  member(Law, Laws),
+  premise(Law, Ts, [Eq]),
+  orientation(Eq, X, S, L0, R0, E),
+  subsumes_term(L0-R0, L-R),
+  L0-R0 = L-R, !,
+  instance(Law, Ts, ['$lam'(X, '$proof'(Eq), M1)], M).
+
+ac_rewritten(Fresh, Laws, LR, H0/M, H/M2) :-
+  law(Laws, LR, Equation, M, M1),
+  replaced(Fresh, Equation, H0, H, M1, M2).
 
 % paramodulation: literals of the Into premise are either in the conclusion, or rewritten by an
 % equation of (an instance of) the From premise, the rest of which is in the conclusion
