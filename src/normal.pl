@@ -120,7 +120,8 @@ blurred(Ss, T0, T) :- map_arguments(blurred(Ss), T0, T).
 key((F & G), K) :- !, junction(and, '&', (F & G), K).
 key((F | G), K) :- !, junction(or, '|', (F | G), K).
 key((F <=> G), iff(Ks)) :- !, key(F, A), key(G, B), ( B @< A -> Ks = [B, A] ; Ks = [A, B] ).
-key(~F, ~K) :- !, key(F, K).
+% (~(~A | ~A) is A, once its operands are without duplicates)
+key(~F, K) :- !, key(F, K0), ( K0 = ~K1 -> K = K1 ; K = ~K0 ).
 key(F, K) :- quantifier(F, Q, B, G), !, key(G, K0), K =.. [Q, B, K0].
 key('$='(S, A, B), K) :- !, ( B @< A -> K = '$='(S, B, A) ; K = '$='(S, A, B) ).
 key(A, A).
