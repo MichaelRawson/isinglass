@@ -242,7 +242,7 @@ In the manner of "Ground Truth" (Voronkov et al.): each step's ground premise in
 - Trealla corrupts some stored terms when `--optimise` inlines function definitions (`$drop_barrier` appears in them, e.g. SET103-6, GRP006-1); a Trealla bug, as yet without a small reproduction.
 
 ## Testing
-Produce a corpus of TSTP proofs in `solutions/` if not already there.
-The scripts in `scripts/` each take one file and are run from the top level, e.g. `scripts/genlp solutions/PUZ001+1`: `gen*` produce proofs via `ising` (or `check` just checks the corpus), and `check*` check the results.
-`FRONTEND=eprover` uses another front end than Vampire's.
+Produce corpora of TSTP proofs, Vampire's in `vampire/` and E's in `eprover/`, if not already there.
+The scripts in `scripts/` each take one file and are run from the top level, e.g. `scripts/genlp vampire/PUZ001+1`: `gen*` produce proofs via `ising` (or `check` just checks the corpus), and `check*` check the results.
+`FRONTEND=eprover` uses E's front end instead of Vampire's, e.g. `FRONTEND=eprover scripts/genlp eprover/PUZ001+1`.
 All produce noisy output on failure and play well with GNU parallel.
